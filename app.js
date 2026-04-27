@@ -1,7 +1,49 @@
-const STORAGE_KEY = 'chatbot-settings-v1';
+const STORAGE_KEY = 'chatbot-settings-v2';
 const HISTORY_KEY = 'chatbot-history-v1';
 
+const PROVIDERS = {
+    anthropic: {
+        label: 'Anthropic (Claude)',
+        keyPlaceholder: 'sk-ant-...',
+        keyHelp: 'Получить на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Нужен отдельный баланс (минимум $5), подписка Pro/Max не подходит.',
+        defaultModel: 'claude-sonnet-4-6',
+        models: [
+            { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 (быстрая, рекомендуется)' },
+            { id: 'claude-opus-4-7', label: 'Claude Opus 4.7 (самая умная)' },
+            { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5 (молниеносная)' },
+        ],
+    },
+    openai: {
+        label: 'OpenAI (ChatGPT)',
+        keyPlaceholder: 'sk-...',
+        keyHelp: 'Получить на <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a>. Нужен отдельный баланс, подписка ChatGPT Plus не подходит.',
+        defaultModel: 'gpt-4o-mini',
+        models: [
+            { id: 'gpt-4o-mini', label: 'GPT-4o mini (быстрая, дешёвая)' },
+            { id: 'gpt-4o', label: 'GPT-4o (умная)' },
+            { id: 'gpt-4.1', label: 'GPT-4.1' },
+            { id: 'o1-mini', label: 'o1-mini (рассуждающая)' },
+        ],
+    },
+    openrouter: {
+        label: 'OpenRouter (один ключ — много моделей)',
+        keyPlaceholder: 'sk-or-...',
+        keyHelp: 'Зарегистрируйся на <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>. Один ключ — все модели сразу, есть бесплатные.',
+        defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
+        models: [
+            { id: 'meta-llama/llama-3.3-70b-instruct:free', label: '🆓 Llama 3.3 70B (бесплатно)' },
+            { id: 'google/gemini-2.0-flash-exp:free', label: '🆓 Gemini 2.0 Flash (бесплатно)' },
+            { id: 'deepseek/deepseek-chat:free', label: '🆓 DeepSeek Chat (бесплатно)' },
+            { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (платно)' },
+            { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini (платно)' },
+            { id: 'openai/gpt-4o', label: 'GPT-4o (платно)' },
+            { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (платно)' },
+        ],
+    },
+};
+
 const defaultSettings = {
+    provider: 'anthropic',
     apiKey: '',
     model: 'claude-sonnet-4-6',
     systemPrompt: 'Ты дружелюбный помощник предпринимателя. Отвечай кратко, ясно и по делу. Используй русский язык по умолчанию.'
@@ -83,7 +125,7 @@ function addMessage(role, content) {
     wrap.className = `message ${role}`;
     const avatar = document.createElement('div');
     avatar.className = 'message-avatar';
-    avatar.textContent = role === 'user' ? 'Я' : 'C';
+    avatar.textContent = role === 'user' ? 'Я' : 'AI';
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble';
     bubble.innerHTML = renderMarkdown(content);
@@ -100,7 +142,7 @@ function addTyping() {
     wrap.className = 'message bot';
     wrap.id = 'typing-indicator';
     wrap.innerHTML = `
-        <div class="message-avatar">C</div>
+        <div class="message-avatar">AI</div>
         <div class="message-bubble">
             <div class="typing"><span></span><span></span><span></span></div>
         </div>
@@ -123,7 +165,67 @@ function showError(text) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-async function callClaude(userMessage) {
+async function callAnthropic(userMessage) {
+    const body = {
+        model: settings.model,
+        max_tokens: 2048,
+        messages: history,
+    };
+    if (settings.systemPrompt?.trim()) body.system = settings.systemPrompt.trim();
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': settings.apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try { const err = await res.json(); detail = err.error?.message || detail; } catch {}
+        throw new Error(detail);
+    }
+    const data = await res.json();
+    return data.content?.map(c => c.text || '').join('') || '(пустой ответ)';
+}
+
+async function callOpenAICompatible(userMessage, endpoint, extraHeaders = {}) {
+    const messages = [];
+    if (settings.systemPrompt?.trim()) {
+        messages.push({ role: 'system', content: settings.systemPrompt.trim() });
+    }
+    messages.push(...history);
+
+    const body = {
+        model: settings.model,
+        messages,
+        max_tokens: 2048,
+    };
+
+    const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${settings.apiKey}`,
+            ...extraHeaders,
+        },
+        body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try { const err = await res.json(); detail = err.error?.message || err.error || detail; } catch {}
+        throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    }
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content || '(пустой ответ)';
+}
+
+async function callAI(userMessage) {
     if (!settings.apiKey) {
         openSettings();
         showError('Сначала введи API-ключ в настройках (значок шестерёнки наверху).');
@@ -139,39 +241,21 @@ async function callClaude(userMessage) {
     sendBtn.disabled = true;
 
     try {
-        const body = {
-            model: settings.model,
-            max_tokens: 2048,
-            messages: history,
-        };
-        if (settings.systemPrompt && settings.systemPrompt.trim()) {
-            body.system = settings.systemPrompt.trim();
+        let text;
+        if (settings.provider === 'anthropic') {
+            text = await callAnthropic(userMessage);
+        } else if (settings.provider === 'openai') {
+            text = await callOpenAICompatible(userMessage, 'https://api.openai.com/v1/chat/completions');
+        } else if (settings.provider === 'openrouter') {
+            text = await callOpenAICompatible(userMessage, 'https://openrouter.ai/api/v1/chat/completions', {
+                'HTTP-Referer': location.origin || 'https://github.com/ddv681121-lgtm/claude-chatbot',
+                'X-Title': 'Мой чат-бот',
+            });
+        } else {
+            throw new Error('Неизвестный провайдер');
         }
-
-        const res = await fetch('https://api.anthropic.com/v1/messages', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-api-key': settings.apiKey,
-                'anthropic-version': '2023-06-01',
-                'anthropic-dangerous-direct-browser-access': 'true',
-            },
-            body: JSON.stringify(body),
-        });
 
         removeTyping();
-
-        if (!res.ok) {
-            let detail = `HTTP ${res.status}`;
-            try {
-                const err = await res.json();
-                detail = err.error?.message || detail;
-            } catch {}
-            throw new Error(detail);
-        }
-
-        const data = await res.json();
-        const text = data.content?.map(c => c.text || '').join('') || '(пустой ответ)';
         history.push({ role: 'assistant', content: text });
         addMessage('bot', text);
         saveHistory();
@@ -206,13 +290,30 @@ function newChat() {
     if (history.length > 0 && !confirm('Начать новый чат? История будет очищена.')) return;
     history = [];
     saveHistory();
-    messagesEl.innerHTML = '';
     location.reload();
 }
 
+function refreshProviderUI() {
+    const p = PROVIDERS[settings.provider] || PROVIDERS.anthropic;
+    $('apiKey').placeholder = p.keyPlaceholder;
+    $('apiKeyHelp').innerHTML = p.keyHelp;
+
+    const modelSel = $('model');
+    modelSel.innerHTML = '';
+    for (const m of p.models) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.label;
+        modelSel.appendChild(opt);
+    }
+    const validModel = p.models.find(m => m.id === settings.model);
+    modelSel.value = validModel ? settings.model : p.defaultModel;
+}
+
 function openSettings() {
+    $('provider').value = settings.provider;
+    refreshProviderUI();
     $('apiKey').value = settings.apiKey;
-    $('model').value = settings.model;
     $('systemPrompt').value = settings.systemPrompt;
     $('settingsModal').classList.remove('hidden');
 }
@@ -233,14 +334,11 @@ composerEl.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = inputEl.value.trim();
     if (!text || isStreaming) return;
-    callClaude(text);
+    callAI(text);
 });
 
 document.querySelectorAll('.suggestion').forEach((btn) => {
-    btn.addEventListener('click', () => {
-        const prompt = btn.dataset.prompt;
-        callClaude(prompt);
-    });
+    btn.addEventListener('click', () => callAI(btn.dataset.prompt));
 });
 
 $('newChatBtn').addEventListener('click', newChat);
@@ -248,7 +346,15 @@ $('settingsBtn').addEventListener('click', openSettings);
 $('closeSettings').addEventListener('click', closeSettings);
 document.querySelector('.modal-backdrop').addEventListener('click', closeSettings);
 
+$('provider').addEventListener('change', () => {
+    const newProvider = $('provider').value;
+    settings.provider = newProvider;
+    settings.model = PROVIDERS[newProvider].defaultModel;
+    refreshProviderUI();
+});
+
 $('saveSettings').addEventListener('click', () => {
+    settings.provider = $('provider').value;
     settings.apiKey = $('apiKey').value.trim();
     settings.model = $('model').value;
     settings.systemPrompt = $('systemPrompt').value;

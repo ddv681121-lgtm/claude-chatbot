@@ -96,17 +96,22 @@
             </div>
             <div class="modal-body">
                 <label class="field">
-                    <span class="field-label">Anthropic API ключ</span>
-                    <span class="field-help">Получить можно на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Хранится только у тебя в браузере.</span>
-                    <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+                    <span class="field-label">Провайдер</span>
+                    <span class="field-help">У каждого провайдера свой ключ. Ключ хранится только у тебя в браузере.</span>
+                    <select id="provider">
+                        <option value="anthropic">Anthropic (Claude)</option>
+                        <option value="openai">OpenAI (ChatGPT)</option>
+                        <option value="openrouter">OpenRouter (один ключ — много моделей, есть бесплатные)</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">API ключ</span>
+                    <span class="field-help" id="apiKeyHelp"></span>
+                    <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off">
                 </label>
                 <label class="field">
                     <span class="field-label">Модель</span>
-                    <select id="model">
-                        <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (быстрая, рекомендуется)</option>
-                        <option value="claude-opus-4-7">Claude Opus 4.7 (самая умная)</option>
-                        <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (самая быстрая)</option>
-                    </select>
+                    <select id="model"></select>
                 </label>
                 <label class="field">
                     <span class="field-label">Системная подсказка (характер бота)</span>
