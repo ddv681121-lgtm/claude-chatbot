@@ -14,9 +14,10 @@
 
 | Провайдер | Где взять ключ | Особенности |
 |-----------|----------------|-------------|
+| **Neuroapi** ⭐ | neuroapi.host | Оплата в рублях, без VPN, 50+ моделей под одним ключом (GPT-5, Claude 4, Gemini) |
 | **Anthropic** | console.anthropic.com/settings/keys | Claude Opus 4.7 / Sonnet 4.6 / Haiku 4.5. Нужен баланс ≥ $5 |
 | **OpenAI** | platform.openai.com/api-keys | GPT-4o / GPT-4.1 / o1-mini |
-| **OpenRouter** ⭐ | openrouter.ai/keys | Один ключ — все модели сразу, есть **бесплатные** (Llama, Gemini, DeepSeek) |
+| **OpenRouter** | openrouter.ai/keys | Один ключ — все модели сразу, есть **бесплатные** (Llama, Gemini, DeepSeek) |
 
 > Подписки Claude Pro/Max и ChatGPT Plus к API не относятся — это отдельный счёт.
 

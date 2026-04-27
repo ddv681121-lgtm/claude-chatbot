@@ -99,6 +99,7 @@
                     <span class="field-label">Провайдер</span>
                     <span class="field-help">У каждого провайдера свой ключ. Ключ хранится только у тебя в браузере.</span>
                     <select id="provider">
+                        <option value="neuroapi">Neuroapi (рубли, без VPN) ⭐</option>
                         <option value="anthropic">Anthropic (Claude)</option>
                         <option value="openai">OpenAI (ChatGPT)</option>
                         <option value="openrouter">OpenRouter (один ключ — много моделей, есть бесплатные)</option>
@@ -112,6 +113,11 @@
                 <label class="field">
                     <span class="field-label">Модель</span>
                     <select id="model"></select>
+                </label>
+                <label class="field" id="customModelField" style="display:none;">
+                    <span class="field-label">Название модели</span>
+                    <span class="field-help">Скопируй точное название из <a href="https://neuroapi.host/price" target="_blank" rel="noopener">прайса Neuroapi</a> (например: <code>gpt-4o</code>, <code>claude-sonnet-4-5</code>).</span>
+                    <input type="text" id="customModel" placeholder="например: gpt-4o" autocomplete="off">
                 </label>
                 <label class="field">
                     <span class="field-label">Системная подсказка (характер бота)</span>

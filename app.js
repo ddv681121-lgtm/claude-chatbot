@@ -2,6 +2,30 @@ const STORAGE_KEY = 'chatbot-settings-v2';
 const HISTORY_KEY = 'chatbot-history-v1';
 
 const PROVIDERS = {
+    neuroapi: {
+        label: 'Neuroapi (рекомендуется, рубли)',
+        keyPlaceholder: 'sk-...',
+        keyHelp: 'Российский прокси с оплатой в рублях. Получить ключ: <a href="https://neuroapi.host" target="_blank" rel="noopener">neuroapi.host</a>. Цены: <a href="https://neuroapi.host/price" target="_blank" rel="noopener">neuroapi.host/price</a>',
+        defaultModel: 'gpt-4o-mini',
+        models: [
+            { id: 'gpt-4o-mini', label: 'GPT-4o mini (быстрая, дешёвая)' },
+            { id: 'gpt-4o', label: 'GPT-4o' },
+            { id: 'gpt-4.1', label: 'GPT-4.1' },
+            { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' },
+            { id: 'gpt-5', label: 'GPT-5' },
+            { id: 'gpt-5-mini', label: 'GPT-5 mini' },
+            { id: 'o1', label: 'o1 (рассуждающая)' },
+            { id: 'o3-mini', label: 'o3-mini (рассуждающая)' },
+            { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+            { id: 'claude-opus-4-1', label: 'Claude Opus 4.1' },
+            { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
+            { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+            { id: 'deepseek-chat', label: 'DeepSeek Chat' },
+            { id: 'deepseek-reasoner', label: 'DeepSeek Reasoner' },
+            { id: '__custom__', label: '✏️ Другая модель (ввести вручную)' },
+        ],
+    },
     anthropic: {
         label: 'Anthropic (Claude)',
         keyPlaceholder: 'sk-ant-...',
@@ -43,9 +67,10 @@ const PROVIDERS = {
 };
 
 const defaultSettings = {
-    provider: 'anthropic',
+    provider: 'neuroapi',
     apiKey: '',
-    model: 'claude-sonnet-4-6',
+    model: 'gpt-4o-mini',
+    customModel: '',
     systemPrompt: 'Ты дружелюбный помощник предпринимателя. Отвечай кратко, ясно и по делу. Используй русский язык по умолчанию.'
 };
 
@@ -251,6 +276,8 @@ async function callAI(userMessage) {
                 'HTTP-Referer': location.origin || 'https://github.com/ddv681121-lgtm/claude-chatbot',
                 'X-Title': 'Мой чат-бот',
             });
+        } else if (settings.provider === 'neuroapi') {
+            text = await callOpenAICompatible(userMessage, 'https://neuroapi.host/v1/chat/completions');
         } else {
             throw new Error('Неизвестный провайдер');
         }
@@ -294,7 +321,7 @@ function newChat() {
 }
 
 function refreshProviderUI() {
-    const p = PROVIDERS[settings.provider] || PROVIDERS.anthropic;
+    const p = PROVIDERS[settings.provider] || PROVIDERS.neuroapi;
     $('apiKey').placeholder = p.keyPlaceholder;
     $('apiKeyHelp').innerHTML = p.keyHelp;
 
@@ -306,8 +333,24 @@ function refreshProviderUI() {
         opt.textContent = m.label;
         modelSel.appendChild(opt);
     }
-    const validModel = p.models.find(m => m.id === settings.model);
-    modelSel.value = validModel ? settings.model : p.defaultModel;
+
+    const hasCustom = p.models.some(m => m.id === '__custom__');
+    const isCustomModel = hasCustom && !p.models.some(m => m.id === settings.model);
+    if (isCustomModel && settings.model) {
+        modelSel.value = '__custom__';
+    } else {
+        const validModel = p.models.find(m => m.id === settings.model);
+        modelSel.value = validModel ? settings.model : p.defaultModel;
+    }
+    toggleCustomModelInput();
+}
+
+function toggleCustomModelInput() {
+    const showCustom = $('model').value === '__custom__';
+    $('customModelField').style.display = showCustom ? 'flex' : 'none';
+    if (showCustom) {
+        $('customModel').value = settings.customModel || (PROVIDERS[settings.provider].models.some(m=>m.id===settings.model) ? '' : settings.model || '');
+    }
 }
 
 function openSettings() {
@@ -353,10 +396,20 @@ $('provider').addEventListener('change', () => {
     refreshProviderUI();
 });
 
+$('model').addEventListener('change', toggleCustomModelInput);
+
 $('saveSettings').addEventListener('click', () => {
     settings.provider = $('provider').value;
     settings.apiKey = $('apiKey').value.trim();
-    settings.model = $('model').value;
+    const selected = $('model').value;
+    if (selected === '__custom__') {
+        const custom = $('customModel').value.trim();
+        if (!custom) { alert('Введи название модели'); return; }
+        settings.model = custom;
+        settings.customModel = custom;
+    } else {
+        settings.model = selected;
+    }
     settings.systemPrompt = $('systemPrompt').value;
     saveSettings();
     closeSettings();
